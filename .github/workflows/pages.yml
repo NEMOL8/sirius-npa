@@ -1,0 +1,37 @@
+name: Публикация кабинета Сириуса
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'web-v1'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Настроить GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Распаковать веб-сборку
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download web-v1 --repo "$GITHUB_REPOSITORY" --pattern 'sirius-web.zip'
+          unzip -q sirius-web.zip -d docs
+          test -f docs/index.html
+          test -d docs/docs
+      - name: Подготовить сайт
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+      - name: Опубликовать сайт
+        id: deployment
+        uses: actions/deploy-pages@v4
