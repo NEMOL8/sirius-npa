@@ -40,36 +40,52 @@ jobs:
           
           page = Path('docs/index.html')
           html = page.read_text(encoding='utf-8')
-          data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)[1])
-          regulation = '№ 306-р от 27.12.2024'
+          match = re.search(r'(<script id="data" type="application/json">)(.*?)(</script>)', html, re.S)
+          assert match, 'Не найден каталог документов'
+          data = json.loads(match[2])
           methods = [
               {
-                  "order": "№ 73-п от 16.07.2025",
-                  "label": "Методические указания · мероприятие 1.1 · приложение № 1",
-                  "url": "https://siriusnauka.ru/upload/iblock/9c2/49c6ynaq692nmy7mnh11x11c20nn6tm4/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_1_1_2026.pdf"
+                  "activity": "1.1",
+                  "pdf": "https://siriusnauka.ru/upload/iblock/9c2/49c6ynaq692nmy7mnh11x11c20nn6tm4/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_1_1_2026.pdf"
               },
               {
-                  "order": "№ 74-п от 31.05.2024",
-                  "label": "Методические указания · мероприятие 2.1 · приложение № 2",
-                  "url": "https://siriusnauka.ru/upload/iblock/316/jbqq8vei4dqm5oq9s1f76e2xcl8gnuf3/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_2_1_2026.pdf"
+                  "activity": "2.1",
+                  "pdf": "https://siriusnauka.ru/upload/iblock/316/jbqq8vei4dqm5oq9s1f76e2xcl8gnuf3/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_2_1_2026.pdf"
               },
               {
-                  "order": "№ 93-п от 01.08.2024",
-                  "label": "Методические указания · мероприятие 2.3 · приложение № 3",
-                  "url": "https://siriusnauka.ru/upload/iblock/4b8/tmtzvadzadqpoyp5hwvh933ft149xvcl/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_2_3_2026.pdf"
+                  "activity": "2.3",
+                  "pdf": "https://siriusnauka.ru/upload/iblock/4b8/tmtzvadzadqpoyp5hwvh933ft149xvcl/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_2_3_2026.pdf"
               }
           ]
-          titles = {card['title'] for card in data['cards']}
-          assert {regulation, *(item['order'] for item in methods)} <= titles, 'Не найдены карточки для методических указаний'
-          marker = "    documentLink(extLink(related?.directoryUrl || source?.directoryUrl), 'Раздел «Отчётность»'),"
-          assert html.count(marker) == 1, 'Изменилось меню документов'
-          links = json.dumps(methods, ensure_ascii=False)
-          addition = (
-              f'    ...{links}\n'
-              f'      .filter(item => name === {json.dumps(regulation, ensure_ascii=False)} || name === item.order)\n'
-              '      .map(item => documentLink(extLink(item.url), item.label)),'
-          )
-          page.write_text(html.replace(marker, marker + '\n' + addition), encoding='utf-8')
+          for item in methods:
+              activity = item['activity']
+              category = 'Методические указания'
+              title = f'{category} · мероприятие {activity}'
+              data['cards'].append({
+                  'id': f'reporting-method-{activity}', 'title': title,
+                  'category': category, 'description': 'Оформление отчётности по соглашениям',
+                  'links': [], 'ident': {}, 'methodologyPdf': item['pdf'],
+              })
+          html = html[:match.start(2)] + json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('<', r'\u003c') + html[match.end(2):]
+          
+          def replace_once(before, after):
+              global html
+              assert html.count(before) == 1, f'Изменился шаблон кабинета: {before}'
+              html = html.replace(before, after)
+          
+          replace_once("const actNum=c=>'№ '", "const actNum=c=>c.methodologyPdf ? c.title : '№ '")
+          replace_once("const typeName=c=>c.title", "const typeName=c=>c.methodologyPdf ? '' : c.title")
+          replace_once('<span class="mini-count">${linked(c).length} изм. акт.</span>', '${c.methodologyPdf ? "" : `<span class="mini-count">${linked(c).length} изм. акт.</span>`}')
+          replace_once("  const pdf = pdfFor(c.title);", """  if(c.methodologyPdf){
+              $('actContent').innerHTML = `<section class="doc-head"><div class="doc-inner">
+                <div class="doc-heading-line"><h2>${esc(c.title)}</h2></div>
+                <p class="doc-description">${esc(c.description)}</p>
+                <div class="edition-actions">${documentLink(extLink(c.methodologyPdf), 'Открыть PDF', 'btn')}</div>
+              </div></section>`;
+              return;
+            }
+            const pdf = pdfFor(c.title);""")
+          page.write_text(html, encoding='utf-8')
           PY
       - name: Подготовить сайт
         uses: actions/upload-pages-artifact@v4
