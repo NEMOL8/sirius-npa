@@ -1,6 +1,9 @@
 name: Публикация кабинета Сириуса
 
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/pages.yml']
   release:
     types: [published]
   workflow_dispatch:
@@ -12,7 +15,7 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'web-v1'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'web-v1'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -28,6 +31,46 @@ jobs:
           unzip -q sirius-web.zip -d docs
           test -f docs/index.html
           test -d docs/docs
+      - name: Добавить ссылки на методические указания
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+          
+          page = Path('docs/index.html')
+          html = page.read_text(encoding='utf-8')
+          data = json.loads(re.search(r'<script id="data" type="application/json">(.*?)</script>', html, re.S)[1])
+          regulation = '№ 306-р от 27.12.2024'
+          methods = [
+              {
+                  "order": "№ 73-п от 16.07.2025",
+                  "label": "Методические указания · мероприятие 1.1 · приложение № 1",
+                  "url": "https://siriusnauka.ru/upload/iblock/9c2/49c6ynaq692nmy7mnh11x11c20nn6tm4/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_1_1_2026.pdf"
+              },
+              {
+                  "order": "№ 74-п от 31.05.2024",
+                  "label": "Методические указания · мероприятие 2.1 · приложение № 2",
+                  "url": "https://siriusnauka.ru/upload/iblock/316/jbqq8vei4dqm5oq9s1f76e2xcl8gnuf3/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_2_1_2026.pdf"
+              },
+              {
+                  "order": "№ 93-п от 01.08.2024",
+                  "label": "Методические указания · мероприятие 2.3 · приложение № 3",
+                  "url": "https://siriusnauka.ru/upload/iblock/4b8/tmtzvadzadqpoyp5hwvh933ft149xvcl/%D0%9C%D0%B5%D1%82%D0%BE%D0%B4%D0%B8%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B5_%D1%83%D0%BA%D0%B0%D0%B7%D0%B0%D0%BD%D0%B8%D1%8F_%D0%9C%D0%B5%D1%80%D0%BE%D0%BF%D1%80%D0%B8%D1%8F%D1%82%D0%B8%D0%B5_2_3_2026.pdf"
+              }
+          ]
+          titles = {card['title'] for card in data['cards']}
+          assert {regulation, *(item['order'] for item in methods)} <= titles, 'Не найдены карточки для методических указаний'
+          marker = "    documentLink(extLink(related?.directoryUrl || source?.directoryUrl), 'Раздел «Отчётность»'),"
+          assert html.count(marker) == 1, 'Изменилось меню документов'
+          links = json.dumps(methods, ensure_ascii=False)
+          addition = (
+              f'    ...{links}\n'
+              f'      .filter(item => name === {json.dumps(regulation, ensure_ascii=False)} || name === item.order)\n'
+              '      .map(item => documentLink(extLink(item.url), item.label)),'
+          )
+          page.write_text(html.replace(marker, marker + '\n' + addition), encoding='utf-8')
+          PY
       - name: Подготовить сайт
         uses: actions/upload-pages-artifact@v4
         with:
